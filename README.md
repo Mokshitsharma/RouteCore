@@ -9,6 +9,18 @@
 
 </div>
 
+## Problem statement
+
+Delivery and fleet companies must answer the same questions every day: what is the shortest route, which
+driver is nearest, and in what order should jobs run. Libraries hide how this works, and interviews test
+whether you understand the data structures underneath.
+
+## Solution
+
+RouteCore builds the whole stack by hand in Java: its own hash map, min-heap, k-d tree and graph, then
+Dijkstra, A*, route optimisation (nearest neighbour + 2-opt) and a job scheduler on top, with tests against
+`java.util` references and benchmarks.
+
 ## ✨ Highlights
 
 - Hand-built hash map, min-heap and k-d tree; zero runtime dependencies
@@ -161,6 +173,24 @@ src/test/java/routecore/   one suite per module
 data/                      sample_graph.json, sample_jobs.csv
 ```
 
+## Architecture
+
+```
+io (JSON parser, CSV) -> graph (adjacency list) -> routing (Dijkstra, A*, NN + 2-opt)
+datastructures (hash map, min-heap with decrease-key, k-d tree) used by graph, routing and the scheduler
+bench (benchmarks) ; Main.java (CLI)
+```
+
+## Tech stack
+
+Java 17, Maven, JUnit. No runtime dependencies.
+
+## Limitations and future work
+
+- Works on sample graphs, not real road networks (no OpenStreetMap import yet).
+- No time windows or vehicle capacities in the scheduler.
+
+
 ## License
 
 [MIT](LICENSE) © 2026 Mokshit Sharma
@@ -168,3 +198,5 @@ data/                      sample_graph.json, sample_jobs.csv
 ---
 
 <div align="center"><sub>Built by <a href="https://github.com/Mokshitsharma">Mokshit Sharma</a> · <a href="https://mokshitsharma27.vercel.app/">Portfolio</a> · <a href="https://www.linkedin.com/in/mokshit-sharma-75b5ab305">LinkedIn</a></sub></div>
+
+<!-- 8-layer -->
