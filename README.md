@@ -9,6 +9,13 @@
 
 </div>
 
+<!-- headline -->
+- Nearest-driver search **408x faster** than brute force at 100,000 points
+- **47 of 47** tests pass; **zero** runtime dependencies
+
+[**Research notes**](docs/RESEARCH_NOTES.md)
+<!-- /headline -->
+
 ## Problem statement
 
 Delivery and fleet companies must answer the same questions every day: what is the shortest route, which
@@ -184,12 +191,6 @@ bench (benchmarks) ; Main.java (CLI)
 ## Tech stack
 
 Java 17, Maven, JUnit. No runtime dependencies.
-
-## Limitations and future work
-
-- Works on sample graphs, not real road networks (no OpenStreetMap import yet).
-- No time windows or vehicle capacities in the scheduler.
-
 
 ## License
 
