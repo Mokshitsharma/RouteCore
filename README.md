@@ -12,8 +12,9 @@
 <!-- headline -->
 - Plans a delivery fleet with vehicle capacity and time windows: **33% less driving** than nearest-first dispatch, over 10 days of 60 deliveries on the real roads of Indore
 - Finds the **best-known plan** for Solomon's C101 problem (100 customers, 10 vehicles) in about a second
+- On 200 real Amazon delivery routes, matched or beat the driver's order on travel time **every time** (median 10.5% less; time windows and parking not modelled): [report](docs/REAL_DATA_EVAL.md)
 - Nearest-driver search **over 400x faster** than brute force at 100,000 points
-- **58 of 58** tests pass; **zero** runtime dependencies
+- **62 of 62** tests pass; **zero** runtime dependencies
 
 [**Research notes**](docs/RESEARCH_NOTES.md)
 <!-- /headline -->
@@ -83,7 +84,7 @@ adjacency-list graph · Dijkstra · A\* (Euclidean / Haversine heuristics) ·
 nearest-neighbour + 2-opt route optimiser · fleet planner with capacities and time windows · OpenStreetMap loader · min-heap job scheduler · recursive-descent
 JSON parser.
 
-**Verified:** 58 / 58 unit tests passing across 10 suites, on every push.
+**Verified:** 62 / 62 unit tests passing across 11 suites, on every push.
 
 ### Benchmarks
 
@@ -124,7 +125,7 @@ Full write-up, including the exact `mvn test` output and engineering-decision ra
 ```bash
 # prerequisites: JDK 17+ and Maven on PATH
 
-mvn clean test                                   # run all 10 suites, 58 tests
+mvn clean test                                   # run all 11 suites, 62 tests
 mvn -q compile                                   # compile to target/classes
 
 java -cp target/classes routecore.Main bench     # all benchmark tables
