@@ -18,7 +18,7 @@ naive baselines.
 
 ---
 
-## 2. Test results — first version: 47 / 47 passing across 8 suites (now 58 across 10)
+## 2. Test results — first version: 47 / 47 passing across 8 suites (now 62 across 11)
 
 | Suite | Tests | Result |
 |---|---:|---|
@@ -237,7 +237,7 @@ with true O(log n) decrease-key, a separately-chained hash map with load-factor
 resizing, a 2-D k-d tree, Dijkstra and A\* shortest-path, a nearest-neighbour + 2-opt
 route optimiser, a min-heap job scheduler, and even a small recursive-descent JSON
 parser so the project has zero runtime dependencies. Every module is unit-tested in
-isolation — **58 tests, all passing** — and cross-checked against a `java.util`
+isolation — **62 tests, all passing** — and cross-checked against a `java.util`
 reference implementation on randomized inputs. I also wrote a benchmark harness to prove
 the complexity improvements rather than just assert them: the k-d tree nearest-neighbour
 search runs about **400x faster than a brute-force linear scan at 100,000 points**, and
@@ -252,7 +252,7 @@ every structure I used — and now I can.
 
 ```bash
 # from the repo root, with JDK 17 and Maven on PATH
-mvn clean test                                   # 58/58 tests
+mvn clean test                                   # 62/62 tests
 mvn -q compile                                   # produces target/classes
 java -cp target/classes routecore.Main bench     # both benchmark tables
 
