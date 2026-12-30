@@ -1,5 +1,5 @@
 # RouteCore — Route Optimization & Fleet Scheduling Engine (Built From Scratch)
-### Technical Specification & Build Document (for Claude Code / self-implementation)
+### Technical Specification & Build Document
 
 ---
 
@@ -82,7 +82,7 @@ Unlike the product projects, RouteCore's design principle is different: every mo
 | Language | Java or C++ (pick whichever matches your DSA interview prep language — Java recommended since TCS/Infosys rounds often expect Java) | Interviewers will ask you to write similar code live; build in the language you'll be tested in |
 | Data structures | Hand-built: custom Min-Heap, custom HashMap (open addressing or chaining), custom Graph (adjacency list), KD-Tree | This is the entire point — no `PriorityQueue` or `HashMap` from the standard library for the core modules (use them only to double check correctness in tests) |
 | Testing | JUnit (Java) or Catch2 (C++) | Unit test every module in isolation |
-| Visualization (optional) | Simple CLI output or a small web visualizer using Claude's Visualizer tool to animate pathfinding on a grid | Great for demos, not required for interview value |
+| Visualization (optional) | Simple CLI output or a small web visualizer to animate pathfinding on a grid | Great for demos, not required for interview value |
 | Benchmarking | Simple timing harness comparing your KD-tree nearest-neighbor vs brute-force linear scan at increasing N | Concrete proof of complexity improvement — strong interview talking point |
 
 ---
@@ -151,7 +151,7 @@ JobScheduler {
 5. **Route optimization (VRP-lite)** — given a depot and a list of delivery stops, construct an initial route via nearest-neighbor heuristic, then improve it with 2-opt swaps to reduce total distance.
 6. **Job scheduler** — a min-heap based priority queue that assigns jobs (deliveries) to available vehicles by priority/urgency.
 7. **Benchmark suite** — compare your custom structures against brute-force/naive approaches at increasing input sizes (N=100, 1000, 10000) and produce a simple table/chart of the results.
-8. **(Optional) Visualizer** — animate Dijkstra/A* exploring a grid, and show the before/after route on a 2-opt improvement, using Claude's Visualizer tool for a clean demo.
+8. **(Optional) Visualizer** — animate Dijkstra/A* exploring a grid, and show the before/after route on a 2-opt improvement for a clean demo.
 
 ### Explicitly out of scope
 - Real-world map data (OpenStreetMap import) — use synthetic/small real datasets, not production-scale maps
@@ -205,7 +205,7 @@ routecore/
 
 ---
 
-## 9. Instructions for Claude Code
+## 9. Build instructions
 
 1. Build and unit-test each data structure in complete isolation before wiring anything together — `MinHeap` and `CustomHashMap` must pass their own test suites before `Dijkstra` is written.
 2. Do not use Java's built-in `PriorityQueue` or `HashMap` inside the core modules — the entire point is hand-rolled implementations. It's fine to use built-ins only in test files to verify correctness against a known-good reference.
