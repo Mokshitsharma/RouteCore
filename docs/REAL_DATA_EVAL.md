@@ -11,7 +11,7 @@ would make late is unknown.
 
 ## Final results
 
-One run on the 200 final routes, after the code was frozen in commit `d74df9e`.
+One run on the 200 final routes, after the code was frozen in commit `2e4bbc1`.
 "Difference" is travel time against the driver: negative is shorter.
 
 | Compared with the driver's order | Equal or lower | Rate | 95% interval | Median difference | 95% interval |
