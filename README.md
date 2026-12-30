@@ -10,8 +10,10 @@
 </div>
 
 <!-- headline -->
-- Nearest-driver search **408x faster** than brute force at 100,000 points
-- **47 of 47** tests pass; **zero** runtime dependencies
+- Plans a delivery fleet with vehicle capacity and time windows: **33% less driving** than nearest-first dispatch, over 10 days of 60 deliveries on the real roads of Indore
+- Finds the **best-known plan** for Solomon's C101 problem (100 customers, 10 vehicles) in about a second
+- Nearest-driver search **over 400x faster** than brute force at 100,000 points
+- **58 of 58** tests pass; **zero** runtime dependencies
 
 [**Research notes**](docs/RESEARCH_NOTES.md)
 <!-- /headline -->
@@ -25,32 +27,63 @@ whether you understand the data structures underneath.
 ## Solution
 
 RouteCore builds the whole stack by hand in Java: its own hash map, min-heap, k-d tree and graph, then
-Dijkstra, A*, route optimisation (nearest neighbour + 2-opt) and a job scheduler on top, with tests against
-`java.util` references and benchmarks.
+Dijkstra, A*, route optimisation and a fleet planner on top, with tests against `java.util` references, published test
+problems and real OpenStreetMap roads.
 
 ## ✨ Highlights
 
-- Hand-built hash map, min-heap and k-d tree; zero runtime dependencies
-- Dijkstra, A*, nearest-neighbour + 2-opt routing and a min-heap job scheduler
-- Nearest-neighbour search 408× faster than brute force at 100k points
-- 47 passing tests
+- **Fleet planner**: which vehicle takes which delivery, in what order, without overloading or arriving late
+- **Real roads**: reads OpenStreetMap data, respects one-way streets, and draws the plan as a [map](docs/indore_plan.geojson)
+- **Shortest paths**: Dijkstra and A*; on Indore's roads A* does 4x less work for the same route
+- **Hand-built** hash map, min-heap with decrease-key, k-d tree and JSON parser
+
+## Fleet planning
+
+```bash
+mvn -q compile
+java -cp target/classes routecore.Main plan data/indore_roads.json data/indore_deliveries.csv "22.7196;75.8577" 6 60 20 plan.geojson
+```
+
+40 deliveries, up to 6 vehicles with room for 60 parcels, 20 km/h:
+
+```
+Total: 66.0 km, 40 of 40 deliveries, 4 vehicles
+Nearest-first dispatch: 92.7 km, 40 deliveries, 4 vehicles
+```
+
+It builds routes with Solomon's insertion heuristic, then improves them with local search (relocate, swap, exchange
+tails, 2-opt) until no move helps.
+
+**Published problems** (Solomon 1987, 100 customers; `bench solomon`):
+
+| Problem | RouteCore | Best known |
+|---|---|---|
+| C101 | **828.94**, 10 vehicles | 828.94, 10 vehicles |
+| R101 | 1,671.56, 20 vehicles | 1,650.80, 19 vehicles |
+| RC101 | 1,667.20, 16 vehicles | 1,696.94, 14 vehicles |
+
+The best-known plans use the fewest vehicles first; RouteCore minimises the distance.
+
+**Real roads** (`bench fleet`, `bench roads`): 25,149 junctions and road points in central Indore.
+
+| Measure | Simple way | RouteCore |
+|---|---|---|
+| 10 days of 60 deliveries with time windows | 1,389.9 km (nearest first) | **926.3 km** |
+| Nodes searched for one trip, average of 500 | 12,523 (Dijkstra) | **3,095** (A*), same route length |
 
 <!-- body -->
 A **route-optimization and fleet-scheduling engine built from scratch in Java** — no
 routing libraries (no OSRM, no Maps API), and no `java.util.PriorityQueue` or `HashMap`
 in the core. Every data structure and algorithm is hand-built, unit-tested in isolation
-against a `java.util` reference, and annotated with its Big-O. It exists to demonstrate
-algorithmic depth, not to ship a product.
+against a `java.util` reference, and annotated with its Big-O. 
 
 **Implemented from scratch:** binary min-heap with true O(log n) decrease-key ·
 separately-chained hash map with load-factor resize · 2-D k-d tree (NN + k-NN) ·
 adjacency-list graph · Dijkstra · A\* (Euclidean / Haversine heuristics) ·
-nearest-neighbour + 2-opt route optimiser · min-heap job scheduler · recursive-descent
+nearest-neighbour + 2-opt route optimiser · fleet planner with capacities and time windows · OpenStreetMap loader · min-heap job scheduler · recursive-descent
 JSON parser.
 
-**Verified:** 47 / 47 unit tests passing across 8 suites. Benchmarks show the k-d tree
-running **~400x faster than brute-force nearest-neighbour at N = 100,000**, and A\*
-settling far fewer nodes than Dijkstra for the same optimal path.
+**Verified:** 58 / 58 unit tests passing across 10 suites, on every push.
 
 ### Benchmarks
 
@@ -91,10 +124,10 @@ Full write-up, including the exact `mvn test` output and engineering-decision ra
 ```bash
 # prerequisites: JDK 17+ and Maven on PATH
 
-mvn clean test                                   # run all 8 suites — 47/47 passing
+mvn clean test                                   # run all 10 suites, 58 tests
 mvn -q compile                                   # compile to target/classes
 
-java -cp target/classes routecore.Main bench     # both benchmark tables
+java -cp target/classes routecore.Main bench     # all benchmark tables
 
 # individual module demos
 java -cp target/classes routecore.Main dijkstra data/sample_graph.json A J
@@ -118,7 +151,7 @@ mvn -q compile exec:java -Dexec.args="bench all"
 A route-optimization and fleet-scheduling engine built **from scratch** in Java — no
 routing libraries, no `java.util.PriorityQueue` or `HashMap` in the core. Every data
 structure and algorithm is hand-rolled and unit-tested, with a Big-O rationale in a
-comment block above it. It's an interview-grade DSA showcase, not a product.
+comment block above it. 
 
 ## What's inside
 
@@ -131,6 +164,8 @@ comment block above it. It's an interview-grade DSA showcase, not a product.
 | Dijkstra | `graph/Dijkstra.java` | heap frontier + `decreaseKey`, early exit | O((V+E) log V) |
 | A* | `graph/AStar.java` | Dijkstra + admissible heuristic (Euclidean / Haversine) | O((V+E) log V), fewer expansions |
 | Route optimizer | `routing/RouteOptimizer.java` | nearest-neighbour construction + 2-opt local search | O(n²) per 2-opt pass |
+| Fleet planner | `routing/FleetPlanner.java` | insertion heuristic + local search, capacity and time windows | O(n²) moves per pass |
+| OpenStreetMap roads | `io/OsmLoader.java` | one-way streets, largest strongly connected part | O(V+E) |
 | Job scheduler | `routing/JobScheduler.java` | min-heap priority dispatch + greedy vehicle assignment | O(log n) per job |
 | JSON reader | `io/Json.java` | ~120-line recursive-descent parser (zero deps) | — |
 | Benchmarks | `bench/BenchmarkRunner.java` | KD-tree vs brute force, A* vs Dijkstra | prints tables |
@@ -172,12 +207,12 @@ mvn -q compile exec:java -Dexec.args="bench    all"
 src/main/java/routecore/
   datastructures/  MinHeap, CustomHashMap, KDTree
   graph/           Graph, Node, Edge, Path, Dijkstra, AStar, Heuristic
-  routing/         RouteOptimizer, JobScheduler, Route, Job, Vehicle
-  io/              Json, GraphLoader
+  routing/         RouteOptimizer, FleetPlanner, JobScheduler, Route, Job, Delivery, Vehicle
+  io/              Json, GraphLoader, OsmLoader, GeoJson
   bench/           BenchmarkRunner
   Main.java        CLI entry point
 src/test/java/routecore/   one suite per module
-data/                      sample_graph.json, sample_jobs.csv
+data/                      sample graph and jobs, Indore roads and deliveries, Solomon problems
 ```
 
 ## Architecture
@@ -194,7 +229,8 @@ Java 17, Maven, JUnit. No runtime dependencies.
 
 ## License
 
-[MIT](LICENSE) © 2026 Mokshit Sharma
+[MIT](LICENSE) © 2026 Mokshit Sharma. The road data in `data/indore_roads.json` and `docs/indore_plan.geojson` is
+© OpenStreetMap contributors, under the [Open Database License](https://www.openstreetmap.org/copyright).
 
 ---
 

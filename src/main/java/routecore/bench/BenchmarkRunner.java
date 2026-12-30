@@ -6,7 +6,15 @@ import routecore.graph.Dijkstra;
 import routecore.graph.Graph;
 import routecore.graph.Heuristic;
 import routecore.graph.SearchResult;
+import routecore.io.GraphLoader;
+import routecore.routing.Delivery;
+import routecore.routing.FleetPlanner;
+import routecore.routing.Route;
+import routecore.routing.RouteOptimizer;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -28,10 +36,64 @@ public final class BenchmarkRunner {
     private BenchmarkRunner() {
     }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws IOException {
         String which = args.length > 0 ? args[0] : "all";
         if (which.equals("all") || which.equals("kdtree")) benchKdTree();
         if (which.equals("all") || which.equals("astar")) benchAStarVsDijkstra();
+        if (which.equals("all") || which.equals("roads")) benchRoads();
+        if (which.equals("all") || which.equals("fleet")) benchFleet();
+        if (which.equals("all") || which.equals("solomon")) benchSolomon();
+    }
+
+    // --- 3. Real roads ------------------------------------------------------
+
+    public static void benchRoads() throws IOException {
+        Graph g = GraphLoader.fromJson(Path.of("data/indore_roads.json"));
+        System.out.printf("== A* (haversine) vs Dijkstra on the roads of central Indore: %d nodes, %d edges, 500 random trips ==%n",
+                g.nodeCount(), g.edgeCount());
+        List<String> ids = g.nodeIds();
+        Random rnd = new Random(42);
+        long dijkstra = 0, astar = 0;
+        boolean same = true;
+        for (int i = 0; i < 500; i++) {
+            String a = ids.get(rnd.nextInt(ids.size())), b = ids.get(rnd.nextInt(ids.size()));
+            SearchResult d = Dijkstra.search(g, a, b);
+            SearchResult s = AStar.search(g, a, b, Heuristic.HAVERSINE);
+            same &= Math.abs(d.path.cost() - s.path.cost()) < 1e-6;
+            dijkstra += d.nodesExpanded;
+            astar += s.nodesExpanded;
+        }
+        System.out.printf("nodes expanded per trip: Dijkstra %d, A* %d (%.1fx less work), same cost: %s%n%n",
+                dijkstra / 500, astar / 500, (double) dijkstra / astar, same ? "yes" : "NO");
+    }
+
+    // --- 4. Fleet planning ----------------------------------------------------
+
+    /** Random deliveries on real roads: the planner against always driving to the nearest next stop. */
+    public static void benchFleet() throws IOException {
+        Graph g = GraphLoader.fromJson(Path.of("data/indore_roads.json"));
+        Route.DistanceFn roads = RouteOptimizer.dijkstraDistance(g);
+        List<String> ids = g.nodeIds();
+        System.out.println("== Fleet planner vs nearest-first dispatch, central Indore, 60 deliveries with time windows ==");
+        System.out.printf("%5s | %12s | %8s | %12s | %8s | %s%n", "day", "nearest (km)", "vehicles", "planner (km)", "vehicles", "shorter");
+        double before = 0, after = 0;
+        for (int day = 1; day <= 10; day++) {
+            Random rnd = new Random(day);
+            List<Delivery> work = new ArrayList<>();
+            for (int i = 0; i < 60; i++) {
+                int from = rnd.nextInt(3) == 0 ? 0 : 60 * rnd.nextInt(6);
+                work.add(new Delivery("D" + i, ids.get(rnd.nextInt(ids.size())), 1 + rnd.nextInt(8), from, from == 0 ? 480 : from + 120, 5));
+            }
+            FleetPlanner.Fleet fleet = new FleetPlanner.Fleet(ids.get(rnd.nextInt(ids.size())), 30, 60, 20_000 / 60.0, 0, 540);
+            FleetPlanner.Plan simple = FleetPlanner.nearestFirst(fleet, work, roads);
+            FleetPlanner.Plan plan = FleetPlanner.plan(fleet, work, roads);
+            if (!plan.unserved().isEmpty() || !simple.unserved().isEmpty()) throw new IllegalStateException("Unserved deliveries");
+            before += simple.distance();
+            after += plan.distance();
+            System.out.printf("%5d | %12.1f | %8d | %12.1f | %8d | %6.1f%%%n", day, simple.distance() / 1000, simple.trips().size(),
+                    plan.distance() / 1000, plan.trips().size(), 100 * (1 - plan.distance() / simple.distance()));
+        }
+        System.out.printf("All 10 days: %.1f km -> %.1f km (%.1f%% shorter)%n%n", before / 1000, after / 1000, 100 * (1 - after / before));
     }
 
     // --- 1. KD-tree vs brute force ----------------------------------------
@@ -142,5 +204,43 @@ public final class BenchmarkRunner {
             }
         }
         return g;
+    }
+
+    // --- 5. Published test problems ---------------------------------------------
+
+    /** Solomon's 100-customer problems (1987) against the best plans ever published for them. */
+    public static void benchSolomon() throws IOException {
+        System.out.println("== Fleet planner on Solomon's problems, 100 customers ==");
+        System.out.printf("%6s | %8s | %8s | %10s | %8s | %s%n", "file", "distance", "vehicles", "best known", "vehicles", "gap");
+        String[] names = {"C101", "R101", "RC101"};
+        double[] best = {828.94, 1650.80, 1696.94};
+        int[] vehicles = {10, 19, 14};
+        for (int i = 0; i < names.length; i++) {
+            FleetPlanner.Plan plan = solomon(Path.of("data/solomon/" + names[i] + ".txt"));
+            System.out.printf("%6s | %8.2f | %8d | %10.2f | %8d | %.1f%%%n", names[i], plan.distance(), plan.trips().size(),
+                    best[i], vehicles[i], 100 * (plan.distance() / best[i] - 1));
+        }
+        System.out.println();
+    }
+
+    /** Reads and plans one problem in Solomon's text format. Line 5 has the fleet, customers start at line 10. */
+    public static FleetPlanner.Plan solomon(Path file) throws IOException {
+        List<String> lines = Files.readAllLines(file);
+        String[] fleet = lines.get(4).trim().split("\\s+");
+        Graph g = new Graph();
+        List<Delivery> work = new ArrayList<>();
+        double close = 0;
+        for (String line : lines.subList(9, lines.size())) {
+            if (line.isBlank()) continue;
+            String[] c = line.trim().split("\\s+");
+            g.addNode(c[0], Double.parseDouble(c[1]), Double.parseDouble(c[2]));
+            if (c[0].equals("0")) {
+                close = Double.parseDouble(c[5]);
+            } else {
+                work.add(new Delivery(c[0], c[0], Double.parseDouble(c[3]), Double.parseDouble(c[4]), Double.parseDouble(c[5]), Double.parseDouble(c[6])));
+            }
+        }
+        return FleetPlanner.plan(new FleetPlanner.Fleet("0", Integer.parseInt(fleet[0]), Double.parseDouble(fleet[1]), 1, 0, close),
+                work, RouteOptimizer.straightLineDistance(g));
     }
 }

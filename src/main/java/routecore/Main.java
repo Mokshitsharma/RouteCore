@@ -8,16 +8,21 @@ import routecore.graph.Graph;
 import routecore.graph.Heuristic;
 import routecore.graph.Node;
 import routecore.graph.SearchResult;
+import routecore.io.GeoJson;
 import routecore.io.GraphLoader;
+import routecore.routing.Delivery;
+import routecore.routing.FleetPlanner;
 import routecore.routing.Job;
 import routecore.routing.JobScheduler;
 import routecore.routing.Route;
 import routecore.routing.RouteOptimizer;
 import routecore.routing.Vehicle;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.UnaryOperator;
 
 /**
  * One CLI entry point that can demo any module standalone.
@@ -28,7 +33,8 @@ import java.util.List;
  *   nn        &lt;graph.json&gt; &lt;x&gt; &lt;y&gt; [k]
  *   route     &lt;graph.json&gt; &lt;depot&gt; &lt;stop,stop,...&gt; [straight|road]
  *   schedule  &lt;graph.json&gt; &lt;jobs.csv&gt; &lt;vehicleNode,vehicleNode,...&gt;
- *   bench     [all|kdtree|astar]
+ *   plan      &lt;graph.json&gt; &lt;deliveries.csv&gt; &lt;depot&gt; &lt;vehicles&gt; &lt;capacity&gt; [km/h] [map.geojson]
+ *   bench     [all|kdtree|astar|roads|fleet|solomon]
  * </pre>
  */
 public final class Main {
@@ -45,6 +51,7 @@ public final class Main {
             case "nn" -> nn(args);
             case "route" -> route(args);
             case "schedule" -> schedule(args);
+            case "plan" -> plan(args);
             case "bench" -> BenchmarkRunner.main(slice(args, 1));
             default -> {
                 System.err.println("Unknown command: " + cmd);
@@ -137,6 +144,43 @@ public final class Main {
         }
     }
 
+    /** Weights are metres and times are minutes, as in the OpenStreetMap sample. */
+    private static void plan(String[] a) throws Exception {
+        require(a, 6, "plan <graph.json> <deliveries.csv> <depot> <vehicles> <capacity> [km/h] [map.geojson]");
+        Graph g = GraphLoader.fromJson(Path.of(a[1]));
+        UnaryOperator<String> locate = GraphLoader.locator(g);
+        List<Delivery> deliveries = GraphLoader.deliveriesFromCsv(Path.of(a[2]), locate);
+        double kmh = a.length > 6 ? Double.parseDouble(a[6]) : 20;
+        FleetPlanner.Fleet fleet = new FleetPlanner.Fleet(locate.apply(a[3]), Integer.parseInt(a[4]),
+                Double.parseDouble(a[5]), kmh * 1000 / 60, GraphLoader.minutes("09:00"), GraphLoader.minutes("18:00"));
+        Route.DistanceFn roads = RouteOptimizer.dijkstraDistance(g);
+
+        FleetPlanner.Plan plan = FleetPlanner.plan(fleet, deliveries, roads);
+        for (int i = 0; i < plan.trips().size(); i++) {
+            FleetPlanner.Trip t = plan.trips().get(i);
+            StringBuilder line = new StringBuilder();
+            for (int s = 0; s < t.stops().size(); s++) {
+                line.append(' ').append(t.stops().get(s).id()).append('@').append(clock(t.arrivals().get(s)));
+            }
+            System.out.printf("Vehicle %d: %.1f km, load %.0f, back %s:%s%n", i + 1, t.distance() / 1000, t.load(), clock(t.back()), line);
+        }
+        System.out.printf("Total: %.1f km, %d of %d deliveries, %d vehicles%n", plan.distance() / 1000,
+                deliveries.size() - plan.unserved().size(), deliveries.size(), plan.trips().size());
+        plan.unserved().forEach(u -> System.out.println("Not possible with this fleet: " + u.id()));
+        FleetPlanner.Plan simple = FleetPlanner.nearestFirst(fleet, deliveries, roads);
+        System.out.printf("Nearest-first dispatch: %.1f km, %d deliveries, %d vehicles%n", simple.distance() / 1000,
+                deliveries.size() - simple.unserved().size(), simple.trips().size());
+        if (a.length > 7) {
+            Files.writeString(Path.of(a[7]), GeoJson.of(g, fleet.depot(), plan));
+            System.out.println("Map: " + a[7]);
+        }
+    }
+
+    private static String clock(double minutes) {
+        int m = (int) Math.ceil(minutes);
+        return String.format("%02d:%02d", m / 60, m % 60);
+    }
+
     private static void require(String[] a, int n, String form) {
         if (a.length < n) {
             System.err.println("usage: " + form);
@@ -158,7 +202,8 @@ public final class Main {
                   nn       <graph.json> <x> <y> [k]
                   route    <graph.json> <depot> <stop,stop,...> [straight|road]
                   schedule <graph.json> <jobs.csv> <vehicleNode,vehicleNode,...>
-                  bench    [all|kdtree|astar]
+                  plan     <graph.json> <deliveries.csv> <depot> <vehicles> <capacity> [km/h] [map.geojson]
+                  bench    [all|kdtree|astar|roads|fleet|solomon]
                 """);
     }
 }
