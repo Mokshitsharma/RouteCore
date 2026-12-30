@@ -35,6 +35,7 @@ import java.util.function.UnaryOperator;
  *   schedule  &lt;graph.json&gt; &lt;jobs.csv&gt; &lt;vehicleNode,vehicleNode,...&gt;
  *   plan      &lt;graph.json&gt; &lt;deliveries.csv&gt; &lt;depot&gt; &lt;vehicles&gt; &lt;capacity&gt; [km/h] [map.geojson]
  *   bench     [all|kdtree|astar|roads|fleet|solomon]
+ *   bench     real &lt;folder&gt;   (see docs/REAL_DATA_EVAL.md)
  * </pre>
  */
 public final class Main {
@@ -204,6 +205,7 @@ public final class Main {
                   schedule <graph.json> <jobs.csv> <vehicleNode,vehicleNode,...>
                   plan     <graph.json> <deliveries.csv> <depot> <vehicles> <capacity> [km/h] [map.geojson]
                   bench    [all|kdtree|astar|roads|fleet|solomon]
+                  bench    real <folder>   (see docs/REAL_DATA_EVAL.md)
                 """);
     }
 }

@@ -88,6 +88,57 @@ class RouteOptimizerTest {
         }
     }
 
+    /** Going from a to b costs something else than going back, as with one-way streets. */
+    private static Route.DistanceFn oneWay(int n, Random rnd) {
+        double[][] d = new double[n][n];
+        for (double[] row : d) for (int j = 0; j < n; j++) row[j] = 1 + rnd.nextInt(100);
+        return (a, b) -> d[Integer.parseInt(a.substring(1))][Integer.parseInt(b.substring(1))];
+    }
+
+    private static List<String> names(int n) {
+        List<String> stops = new ArrayList<>();
+        for (int i = 1; i < n; i++) stops.add("n" + i);
+        return stops;
+    }
+
+    @Test
+    void twoOptNeverWorsensTheRouteWhenDirectionsDiffer() {
+        Random rnd = new Random(5);
+        for (int trial = 0; trial < 50; trial++) {
+            int n = 6 + rnd.nextInt(30);
+            Route.DistanceFn d = oneWay(n, rnd);
+            Route nn = RouteOptimizer.nearestNeighborRoute("n0", names(n), d);
+            assertTrue(RouteOptimizer.twoOptImprove(nn, d).totalDistance(d) <= nn.totalDistance(d) + 1e-9);
+        }
+    }
+
+    @Test
+    void optimizeFindsTheBestRouteWhenDirectionsDiffer() {
+        Random rnd = new Random(6);
+        for (int trial = 0; trial < 20; trial++) {
+            Route.DistanceFn d = oneWay(8, rnd);
+            double optimal = bruteForceOptimal("n0", names(8), d);
+            assertEquals(optimal, RouteOptimizer.optimize("n0", names(8), d).totalDistance(d), 1e-9);
+        }
+    }
+
+    @Test
+    void optimizeKeepsEveryStopAndRepeatsItself() {
+        Random rnd = new Random(7);
+        for (int n = 1; n <= 40; n++) {
+            Route.DistanceFn d = oneWay(n, rnd);
+            Route r = RouteOptimizer.optimize("n0", names(n), d);
+            List<String> stops = r.stops();
+            Collections.sort(stops);
+            List<String> expected = names(n);
+            Collections.sort(expected);
+            assertEquals(expected, stops);
+            assertEquals("n0", r.order().get(0));
+            assertEquals("n0", r.order().get(n));
+            assertEquals(r.order(), RouteOptimizer.optimize("n0", names(n), d).order());
+        }
+    }
+
     private static double bruteForceOptimal(String depot, List<String> stops, Route.DistanceFn d) {
         List<String> perm = new ArrayList<>(stops);
         return permute(depot, perm, 0, d, Double.POSITIVE_INFINITY);

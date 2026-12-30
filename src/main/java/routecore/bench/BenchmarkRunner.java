@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 
@@ -43,6 +44,7 @@ public final class BenchmarkRunner {
         if (which.equals("all") || which.equals("roads")) benchRoads();
         if (which.equals("all") || which.equals("fleet")) benchFleet();
         if (which.equals("all") || which.equals("solomon")) benchSolomon();
+        if (which.equals("real")) RealRoutes.main(Arrays.copyOfRange(args, 1, args.length));  // not in "all": the data is separate
     }
 
     // --- 3. Real roads ------------------------------------------------------
