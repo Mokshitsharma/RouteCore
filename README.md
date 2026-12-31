@@ -19,6 +19,13 @@
 [**Research notes**](docs/RESEARCH_NOTES.md)
 <!-- /headline -->
 
+## Tested on real data
+
+200 real Amazon delivery routes. Travel time was **equal to or shorter than the driver's order on all 200**
+(95% interval 98.1 to 100%), with a median of **10.5% less** (9.7 to 11.4%). Parking, time windows and building access were not modelled.
+
+[Full report](docs/REAL_DATA_EVAL.md)
+
 ## Problem statement
 
 Delivery and fleet companies must answer the same questions every day: what is the shortest route, which
